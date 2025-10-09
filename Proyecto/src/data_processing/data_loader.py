@@ -9,7 +9,7 @@ import glob
 from typing import Dict, List, Optional
 import json
 from datetime import datetime
-
+import numpy as np
 class DataLoader:
     """
     Clase principal para cargar todos los datos del proyecto
@@ -41,6 +41,7 @@ class DataLoader:
         self.balance_path = os.path.join(self.base_path, "Balance_mensual")
         self.facturacion_path = os.path.join(self.base_path, "Facturacion_mensual")
         self.cortes_path = os.path.join(self.base_path, "Cortes_programados")
+        self.socioeconomico_path = os.path.join(self.base_path, "Socioeconomico")
 
         # Ruta por defecto para exportaciones dentro de Proyecto/data/exports
         self.exports_path = os.path.join(self.project_root, 'data', 'exports')
@@ -49,6 +50,7 @@ class DataLoader:
         self._balance_cache = None
         self._facturacion_cache = None
         self._cortes_cache = None
+        self._socioeconomico_cache = None
     
     def load_cortes_data(self) -> Optional[pd.DataFrame]:
         """
@@ -357,6 +359,241 @@ class DataLoader:
         
         return fecha_info
     
+  
+    def load_cortes_data(self) -> Optional[pd.DataFrame]:
+        """
+        Carga datos de cortes programados
+        
+        Returns:
+            DataFrame con datos de cortes o None si hay error
+        """
+        if self._cortes_cache is not None:
+            return self._cortes_cache
+        
+        try:
+            cortes_file = os.path.join(self.cortes_path, "cortes_programados_sep_dic2024.csv")
+            
+            if not os.path.exists(cortes_file):
+                print(f"[ERROR] Archivo no encontrado: {cortes_file}")
+                return None
+            
+            # Intentar diferentes codificaciones
+            encodings = ['utf-8', 'latin-1', 'iso-8859-1', 'cp1252']
+            df = None
+            
+            for encoding in encodings:
+                try:
+                    df = pd.read_csv(cortes_file, encoding=encoding)
+                    break
+                except UnicodeDecodeError:
+                    continue
+            
+            if df is None:
+                print(f"[ERROR] No se pudo leer el archivo de cortes con ninguna codificación")
+                return None
+            
+            # Limpiar datos
+            df = self._clean_cortes_data(df)
+            
+            self._cortes_cache = df
+            print(f"[OK] Cortes programados cargados: {len(df)} registros")
+            
+            return df
+            
+        except Exception as e:
+            print(f"[ERROR] Error cargando cortes: {str(e)}")
+            return None
+    
+    def _clean_cortes_data(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Limpia y procesa datos de cortes"""
+        df_clean = df.copy()
+        
+        # Corregir nombre de columna con error tipográfico
+        if 'fecha_incio' in df_clean.columns:
+            df_clean['fecha_inicio'] = df_clean['fecha_incio']
+            df_clean = df_clean.drop('fecha_incio', axis=1)
+        
+        # Convertir fechas (formato esperado: DD/MM/YYYY)
+        try:
+            df_clean['fecha_inicio'] = pd.to_datetime(df_clean['fecha_inicio'], format='%d/%m/%Y')
+            df_clean['fecha_fin'] = pd.to_datetime(df_clean['fecha_fin'], format='%d/%m/%Y')
+        except Exception:
+            # Intentar con dayfirst=True para formatos mixtos
+            try:
+                df_clean['fecha_inicio'] = pd.to_datetime(df_clean['fecha_inicio'], dayfirst=False, errors='coerce')
+                df_clean['fecha_fin'] = pd.to_datetime(df_clean['fecha_fin'], dayfirst=False, errors='coerce')
+            except Exception:
+                # Último recurso: inferir formato
+                df_clean['fecha_inicio'] = pd.to_datetime(df_clean['fecha_inicio'], infer_datetime_format=True, errors='coerce')
+                df_clean['fecha_fin'] = pd.to_datetime(df_clean['fecha_fin'], infer_datetime_format=True, errors='coerce')
+        
+        # Calcular duración en horas
+        def calcular_duracion(hora_inicio, hora_fin):
+            try:
+                inicio = pd.to_datetime(hora_inicio, format='%H:%M').time()
+                fin = pd.to_datetime(hora_fin, format='%H:%M').time()
+                
+                inicio_min = inicio.hour * 60 + inicio.minute
+                fin_min = fin.hour * 60 + fin.minute
+                
+                # Si cruza medianoche
+                if fin_min < inicio_min:
+                    fin_min += 24 * 60
+                
+                return (fin_min - inicio_min) / 60
+            except:
+                return 0
+        
+        df_clean['duracion_horas'] = df_clean.apply(
+            lambda row: calcular_duracion(row['hora_inicio'], row['hora_fin']), axis=1
+        )
+        
+        # Limpiar nombres de regiones
+        df_clean['unidad_de_negocio'] = df_clean['unidad_de_negocio'].str.upper().str.strip()
+        df_clean['canton'] = df_clean['canton'].str.upper().str.strip()
+        
+        return df_clean
+    
+    def _clean_text(self,s):
+        """Normaliza texto: quita espacios, acentos y 'Unnamed'."""
+        s = str(s)
+        if s.lower().startswith("unnamed"):
+            return ""
+        rep = (("á", "a"), ("é", "e"), ("í", "i"), ("ó", "o"), ("ú", "u"), ("ñ", "n"))
+        s = s.strip().lower()
+        for a, b in rep:
+            s = s.replace(a, b)
+        return s
+
+    def _to_number(self, x):
+        """Convierte textos con miles/decimales a número (robusto)."""
+        if pd.isna(x):
+            return np.nan
+        x = str(x).replace("\xa0","").strip()
+        # quita separadores de miles y homologa coma decimal
+        x = x.replace(".", "").replace(",", ".")
+        try:
+            return float(x)
+        except:
+            return np.nan
+    
+    def load_socioeconomico_data(self) -> pd.DataFrame:
+        """
+        Carga y limpia del archivo de datos socioeconómicos
+
+        Returns:
+            DataFrame limpio o None si hay error
+        """
+        if self._socioeconomico_cache is not None:
+            return self._socioeconomico_cache
+
+        try:
+            socioeconomico_file = os.path.join(
+                self.socioeconomico_path, "1. Poblaciones - EMPLEO, DESEMPLEO Y SUBEMPLEO.csv")
+
+            if not os.path.exists(socioeconomico_file):
+                print(f"[ERROR] Archivo no encontrado: {socioeconomico_file}")
+                return None
+
+            # Intentar diferentes codificaciones
+            encodings = ["utf-8", "latin-1", "iso-8859-1", "cp1252"]
+            df = None
+
+            for encoding in encodings:
+                try:
+                    df = pd.read_csv(socioeconomico_file, encoding=encoding)
+                    break
+                except UnicodeDecodeError:
+                    continue
+
+            if df is None:
+                print("[ERROR] No se pudo leer el archivo con ninguna codificación.")
+                return None
+
+            # Limpiar datos
+            df = self._clean_socioeconomico_data(df)
+
+            self._socioeconomico_cache = df
+            print(f"[OK] Datos socioeconómicos cargados: {len(df)} registros.")
+            print("📑 Columnas originales:", df.columns.tolist()[:12], "...")
+
+            return df
+
+        except Exception as e:
+            print(f"[ERROR] Error cargando datos socioeconómicos: {str(e)}")
+            return None
+
+    
+    def _clean_socioeconomico_data(self,df: pd.DataFrame) -> pd.DataFrame:
+        """
+        Limpieza general y procesamiento del archivo socioeconómico
+        """
+        df_clean = df.copy()
+
+        # Normalizar nombres de columnas
+
+        df_clean.columns = (
+            df_clean.columns.astype(str)
+            .str.strip()
+            .str.lower()
+            .str.encode('ascii', 'ignore')
+            .str.decode('ascii')
+            .str.replace(r'[^0-9a-zA-Z]+', '_', regex=True)
+            .str.strip('_')
+        )
+
+        # Verificar columnas clave
+        col_trim = next((c for c in df_clean.columns if 'trimestre' in c), None)
+        col_ind  = next((c for c in df_clean.columns if 'indicador'  in c), None)
+
+        if col_trim is None or col_ind is None:
+            raise ValueError(f"No se encontraron columnas ID. Columnas: {df_clean.columns.tolist()}")
+
+        # Extraer año (últimos 4 caracteres)
+        df_clean[col_trim] = df_clean[col_trim].astype(str)
+        df_clean['anio'] = df_clean[col_trim].str.extract(r'(\d{4})', expand=False)
+        df_clean['periodo'] = df_clean[col_trim]  # dejamos el texto original (IV–2024, etc.)
+
+        # Limpia numéricos en todas las columnas de texto
+        for c in df_clean.columns:
+            if df_clean[c].dtype == object:
+                df_clean[c] = df_clean[c].astype(str).str.replace(',', '').str.strip()
+
+        # Pasa a formato largo: todo lo que no sea ID es valor
+        id_vars = [col_trim, col_ind, 'anio', 'periodo']
+        value_vars = [c for c in df_clean.columns if c not in id_vars]
+
+        df_long = df_clean.melt(
+            id_vars=id_vars,
+            value_vars=value_vars,
+            var_name='categoria',
+            value_name='valor'
+        )
+
+        # Convierte valor a numérico
+        df_long['valor'] = pd.to_numeric(df_long['valor'], errors='coerce')
+
+        # Genera dimension y subvariable a partir del nombre de columna original
+        dims = ['nacional', 'area', 'dominios', 'sexo', 'edad', 'etnia']
+        df_long['dimension'] = df_long['categoria'].str.extract(r'^(' + '|'.join(dims) + r')', expand=False)
+        df_long['dimension'] = df_long['dimension'].fillna('otros')
+        df_long['subvariable'] = df_long['categoria'].str.replace(r'^(?:' + '|'.join(dims) + r')_','', regex=True)
+
+        # Filtra filas con valor válido
+        df_long = df_long[df_long['valor'].notna()]
+
+        # Renombra IDs a nombres claros
+        df_long = df_long.rename(columns={
+            col_trim: 'trimestre',
+            col_ind: 'indicadores'
+        })
+
+        print("✅ Limpieza socioeconómica completada.")
+        print("📑 Columnas tras limpieza:", df.columns.tolist()[:12], "...")
+
+        return df_long
+
+
     def get_data_summary(self) -> Dict:
         """
         Obtiene un resumen de todos los datos cargados
@@ -368,7 +605,8 @@ class DataLoader:
             'fecha_carga': datetime.now().isoformat(),
             'cortes': None,
             'balance': None,
-            'facturacion': None
+            'facturacion': None,
+            'socioeconomico' : None
         }
         
         # Resumen de cortes
@@ -406,6 +644,27 @@ class DataLoader:
                 'anios_cubiertos': df_balance['año'].nunique() if 'año' in df_balance.columns else 0,
                 'meses_cubiertos': df_balance['mes'].nunique() if 'mes' in df_balance.columns else 0
             }
+
+        #Resumen de Socioeconomico
+        if self._socioeconomico_cache is not None:
+            df_soc = self._socioeconomico_cache
+
+            summary['socioeconomico'] = {
+                'total_registros': len(df_soc),
+                'periodos_disponibles': df_soc['periodo'].nunique() if 'periodo' in df_soc.columns else None,
+                'años_disponibles': df_soc['anio'].nunique() if 'anio' in df_soc.columns else None,
+                'indicadores_disponibles': df_soc['indicadores'].nunique() if 'indicadores' in df_soc.columns else None,
+                'categorias': df_soc['dimension'].nunique() if 'dimension' in df_soc.columns else None,
+                'valores_numericos': int(df_soc['valor'].notna().sum()) if 'valor' in df_soc.columns else None,
+                'valor_promedio': round(float(df_soc['valor'].mean()), 2) if 'valor' in df_soc.columns else None,
+                'valor_minimo': round(float(df_soc['valor'].min()), 2) if 'valor' in df_soc.columns else None,
+                'valor_maximo': round(float(df_soc['valor'].max()), 2) if 'valor' in df_soc.columns else None,
+                'indicador_mas_comun': (
+                    df_soc['indicadores'].mode()[0]
+                    if 'indicadores' in df_soc.columns and not df_soc['indicadores'].mode().empty
+                    else None
+                ),
+            }
         
         return summary
     
@@ -435,6 +694,8 @@ class DataLoader:
             print(f"[ERROR] Error exportando resumen: {str(e)}")
 
 
+   
+
 # Función de conveniencia para carga rápida
 def load_all_data(base_path: str = "data/raw") -> Dict[str, pd.DataFrame]:
     """
@@ -448,7 +709,8 @@ def load_all_data(base_path: str = "data/raw") -> Dict[str, pd.DataFrame]:
     return {
         'cortes': loader.load_cortes_data(),
         'facturacion': loader.load_facturacion_data(),
-        'balance': loader.load_balance_data()
+        'balance': loader.load_balance_data(),
+        'socioeconomico' : loader.load_socioeconomico_data()
     }
 
 
@@ -478,6 +740,13 @@ if __name__ == "__main__":
     if df_balance is not None:
         print(f"Balance cargado: {len(df_balance)} registros")
         print(df_balance.columns.tolist())
+
+    #Cargar Socioeconomico
+    df_socioeconomico = loader.load_socioeconomico_data()
+    if df_socioeconomico is not None:
+        print(f"Cortes cargados: {len(df_socioeconomico)} registros")
+        #print(f"Regiones: {df_socioeconomico['unidad_de_negocio'].unique()}")
+        print(df_socioeconomico.columns.tolist())
 
     # Generar resumen
     summary = loader.get_data_summary()

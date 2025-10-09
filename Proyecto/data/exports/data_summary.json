@@ -1,5 +1,5 @@
 {
-  "fecha_carga": "2025-10-07T01:27:05.007686",
+  "fecha_carga": "2025-10-09T09:06:56.734281",
   "cortes": {
     "total_registros": 597,
     "fecha_inicio": "2024-03-10",
@@ -22,6 +22,18 @@
     "tarifas": 175,
     "consumo_total_MWh": 3252392.41976,
     "facturacion_total_USD": 544735476.870006,
-    "clientes_totales": 25094951.979
+    "clientes_totales": 25094951.979000002
+  },
+  "socioeconomico": {
+    "total_registros": 5355,
+    "periodos_disponibles": 19,
+    "años_disponibles": 6,
+    "indicadores_disponibles": 18,
+    "categorias": 6,
+    "valores_numericos": 5355,
+    "valor_promedio": 188.53,
+    "valor_minimo": 0.0,
+    "valor_maximo": 999.27,
+    "indicador_mas_comun": "Empleo no remunerado"
   }
 }
