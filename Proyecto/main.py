@@ -5,11 +5,15 @@ Incluye análisis integrado de balance energético, facturación y correlaciones
 
 import sys
 import os
+import json
+
 sys.path.append(os.path.join(os.path.dirname(__file__), 'src'))
 
 from src.data_processing.data_loader import DataLoader
 from src.analysis.extended_analyzer import ExtendedEnergyAnalyzer
+from src.analysis.socioeconomic_analyzer import SocioeconomicAnalyzer
 from src.visualization.integrated_dashboard import IntegratedDashboard
+
 import json
 
 def main():
@@ -27,10 +31,12 @@ def main():
         balance_data = loader.load_balance_data()
         facturacion_data = loader.load_facturacion_data()
         cortes_data = loader.load_cortes_data()
+        socioeconomio_data = loader.load_socioeconomico_data()
         
         print(f"✅ Balance energético cargado: {len(balance_data)} registros")
         print(f"✅ Facturación cargada: {len(facturacion_data)} registros")
         print(f"✅ Cortes programados cargados: {len(cortes_data)} registros")
+        print(f"✅ Socioeconomico cargado: {len(socioeconomio_data)} registros")
         
         # 2. Crear analizador expandido
         print("\n📊 Realizando análisis energético integrado...")
@@ -74,7 +80,22 @@ def main():
         print("\n📐 Ejecutando resumen estadístico (Punto 3)...")
         statistical_summary = analyzer.analyze_statistical_summary()
         print("✅ Resumen estadístico generado")
+
+
+        print("\n🔋 Ejecutando análisis de valores socioeconomicos...")
+        if socioeconomio_data is None:
+            print("❌ Error al cargar los datos socioeconómicos.")
+            return
+
+        socioeconomico_analyzer = SocioeconomicAnalyzer(socioeconomio_data)
+        series = socioeconomico_analyzer.construir_series_trimestrales()
+        segmentacion = socioeconomico_analyzer.segmentar_por_variables()
+        comparacion = socioeconomico_analyzer.comparar_crisis_vs_recuperacion()
+
+        print("\n✅ Resumen de resultados socioeconomicos completado.")
         
+
+                    
         # 5. Generar visualizaciones integradas
         print("\n📈 Generando visualizaciones integradas...")
         dashboard = IntegratedDashboard()
