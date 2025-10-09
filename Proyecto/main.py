@@ -13,6 +13,7 @@ from src.data_processing.data_loader import DataLoader
 from src.analysis.extended_analyzer import ExtendedEnergyAnalyzer
 from src.analysis.socioeconomic_analyzer import SocioeconomicAnalyzer
 from src.visualization.integrated_dashboard import IntegratedDashboard
+from src.visualization.charts import run_and_save_socio
 
 import json
 
@@ -92,6 +93,10 @@ def main():
         segmentacion = socioeconomico_analyzer.segmentar_por_variables()
         comparacion = socioeconomico_analyzer.comparar_crisis_vs_recuperacion()
 
+        run_and_save_socio(series=series, segmentacion=segmentacion)
+
+
+
         print("\n✅ Resumen de resultados socioeconomicos completado.")
         
 
@@ -110,6 +115,7 @@ def main():
         os.makedirs(export_dir, exist_ok=True)
 
         dashboard_path = os.path.join(export_dir, 'dashboard_integrado.png')
+
 
         # Dashboard integrado principal
         print("🎨 Creando dashboard integrado...")

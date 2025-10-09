@@ -153,7 +153,183 @@ except Exception as e:
     print("[ERROR] No se pudo mostrar el gráfico de impacto económico:", e)
 
 
-def run_and_save_all(export_dir: str | None = None, prefix: str = ''):
+def socioeconomica_series_temporales(df_series, export_path=None):
+    """
+    Series temporales de Empleo y Desempleo (2024–2025).
+    df_series: DataFrame con índices = indicadores (empleo/desempleo), columnas = periodos
+    """
+    import matplotlib.pyplot as plt
+    import seaborn as sns
+
+    plt.figure(figsize=(10,6))
+    sns.lineplot(data=df_series.T, markers=True, dashes=False)
+    plt.title("Evolución Empleo vs Desempleo (2024–2025)", fontsize=14)
+    plt.xlabel("Periodo")
+    plt.ylabel("Valor promedio")
+    plt.legend(title="Indicador")
+    plt.grid(True, linestyle="--", alpha=0.6)
+
+    if export_path:
+        plt.savefig(export_path, dpi=120, bbox_inches="tight")
+    else:
+        plt.show()
+
+def socioeconomica_apilado(df_series, export_path=None):
+    """
+    Barras apiladas de Empleo vs Desempleo.
+    df_series: DataFrame de series trimestrales (empleo/desempleo).
+    """
+    import matplotlib.pyplot as plt
+
+    df_plot = df_series.T  # periodos en filas
+    df_plot.plot(kind="bar", stacked=True, figsize=(12,6), colormap="Paired")
+
+    plt.title("Empleo vs Desempleo (2024–2025)", fontsize=14)
+    plt.xlabel("Periodo")
+    plt.ylabel("Valor promedio")
+    plt.legend(title="Indicador", bbox_to_anchor=(1.05,1), loc="upper left")
+
+    if export_path:
+        plt.savefig(export_path, dpi=120, bbox_inches="tight")
+    else:
+        plt.show()
+
+
+def socioeconomica_brecha_genero(df_sexo, export_path=None):
+    """
+    Brecha de género (hombres - mujeres) en Empleo.
+    df_sexo: DataFrame segmentado por sexo con columnas = ["indicador_simplificado","periodo","hombre","mujer"]
+    """
+    import matplotlib.pyplot as plt
+
+    # Filtrar solo empleo
+    df_empleo = df_sexo[df_sexo["indicador_simplificado"]=="empleo"].copy()
+    df_empleo["brecha"] = df_empleo["hombre"] - df_empleo["mujer"]
+
+    plt.figure(figsize=(10,6))
+    plt.plot(df_empleo["periodo"], df_empleo["brecha"], marker="o", color="red")
+    plt.axhline(0, linestyle="--", color="gray", alpha=0.7)
+    plt.title("Brecha de género en Empleo (Hombre - Mujer)", fontsize=14)
+    plt.xlabel("Periodo")
+    plt.ylabel("Diferencia hombres - mujeres")
+
+    if export_path:
+        plt.savefig(export_path, dpi=120, bbox_inches="tight")
+    else:
+        plt.show()
+
+def socioeconomica_heatmap_desempleo(df_sexo, export_path=None):
+    """
+    Heatmap de Desempleo por sexo y periodo.
+    df_sexo: DataFrame segmentado por sexo con columnas = ["indicador_simplificado","periodo","hombre","mujer"]
+    """
+    import matplotlib.pyplot as plt
+    import seaborn as sns
+    import pandas as pd
+
+    # Filtrar desempleo
+    df_desemp = df_sexo[df_sexo["indicador_simplificado"]=="desempleo"].copy()
+
+    # Pivot para heatmap
+    pivot = df_desemp.set_index("periodo")[["hombre","mujer"]]
+
+    plt.figure(figsize=(8,5))
+    sns.heatmap(pivot.T, annot=True, fmt=".1f", cmap="Reds", cbar=True)
+    plt.title("Mapa de calor - Desempleo por sexo (2024–2025)", fontsize=14)
+    plt.xlabel("Periodo")
+    plt.ylabel("Sexo")
+
+    if export_path:
+        plt.savefig(export_path, dpi=120, bbox_inches="tight")
+    else:
+        plt.show()
+
+
+def socioeconomica_barras_agrupadas_area(df_area, export_path=None):
+    """
+    Barras agrupadas de Empleo vs Desempleo por Área (Urbano/Rural).
+    df_area: DataFrame con columnas = ["indicador_simplificado","periodo","area_rural","area_urbano"]
+    """
+    import matplotlib.pyplot as plt
+    import numpy as np
+
+    # Normalizar nombres
+    df_area = df_area.rename(columns=lambda x: str(x).strip().lower())
+
+    if not {"area_rural","area_urbano"}.issubset(df_area.columns):
+        print("❌ Columnas disponibles en df_area:", df_area.columns.tolist())
+        return
+
+    periodos = df_area["periodo"].unique()
+    indicadores = df_area["indicador_simplificado"].unique()
+
+    x = np.arange(len(periodos))
+    ancho = 0.35
+
+    plt.figure(figsize=(12,6))
+
+    for i, indicador in enumerate(indicadores):
+        subset = df_area[df_area["indicador_simplificado"] == indicador]
+
+        plt.bar(x - ancho/2 + i*ancho,
+                subset["area_urbano"],
+                width=ancho,
+                label=f"{indicador.capitalize()} Urbano")
+
+        plt.bar(x + ancho/2 + i*ancho,
+                subset["area_rural"],
+                width=ancho,
+                label=f"{indicador.capitalize()} Rural")
+
+    plt.title("Empleo vs Desempleo por Área (Urbano/Rural)", fontsize=14)
+    plt.xlabel("Periodo")
+    plt.ylabel("Valor promedio")
+    plt.xticks(x, periodos, rotation=45)
+    plt.legend()
+    plt.tight_layout()
+
+    if export_path:
+        plt.savefig(export_path, dpi=120, bbox_inches="tight")
+        plt.close()
+    else:
+        plt.show()
+
+
+def socioeconomica_heatmap_sexo(df_sexo, export_path=None):
+    """
+    Heatmap de Empleo/Desempleo por sexo (Hombre/Mujer).
+    df_sexo: DataFrame con columnas = ["indicador_simplificado","periodo","sexo_hombre","sexo_mujer"]
+    """
+    import matplotlib.pyplot as plt
+    import seaborn as sns
+
+    # Normalizar nombres
+    df_sexo = df_sexo.rename(columns=lambda x: str(x).strip().lower())
+
+    if not {"sexo_hombre","sexo_mujer"}.issubset(df_sexo.columns):
+        print("❌ Columnas disponibles en df_sexo:", df_sexo.columns.tolist())
+        return
+
+    pivot = df_sexo.set_index("periodo")[["sexo_hombre","sexo_mujer"]]
+
+    plt.figure(figsize=(10,6))
+    sns.heatmap(pivot.T, annot=True, fmt=".1f", cmap="YlOrBr", cbar=True)
+
+    plt.title("Mapa de calor - Empleo/Desempleo por Sexo (2024–2025)", fontsize=14)
+    plt.xlabel("Periodo")
+    plt.ylabel("Sexo")
+
+    if export_path:
+        plt.savefig(export_path, dpi=120, bbox_inches="tight")
+        plt.close()
+    else:
+        plt.show()
+
+
+
+
+def run_and_save_all(series=None, segmentacion=None, export_dir: str | None = None, prefix: str = ''):
+
     """Genera todas las gráficas en orden y las guarda como PNGs en `export_dir`.
 
     Si export_dir es None, se usa `Proyecto/data/exports/charts/images`.
@@ -170,6 +346,7 @@ def run_and_save_all(export_dir: str | None = None, prefix: str = ''):
     heatmap_path = os.path.join(export_dir, f"{prefix}heatmap_{ts}.png")
     serie_path = os.path.join(export_dir, f"{prefix}serie_temporal_{ts}.png")
     impacto_path = os.path.join(export_dir, f"{prefix}impacto_{ts}.png")
+
 
     print(f"Guardando imágenes en: {export_dir}")
 
@@ -191,6 +368,45 @@ def run_and_save_all(export_dir: str | None = None, prefix: str = ''):
         print(f"[OK] Gráfico impacto guardado: {impacto_path}")
     except Exception as e:
         print("[ERROR] al crear/guardar gráfico de impacto:", e)
+
+def run_and_save_socio(series=None, segmentacion=None, export_dir: str | None = None, prefix: str = ''):
+    """Genera todas las gráficas socioeconómicas y las guarda como PNGs."""
+    project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+    if export_dir is None:
+        export_dir = os.path.join(project_root, 'data', 'exports', 'charts', 'images')
+
+    os.makedirs(export_dir, exist_ok=True)
+
+    ts = pd.Timestamp.now().strftime('%Y%m%d_%H%M%S')
+    socio_series_path = os.path.join(export_dir, f"{prefix}socio_series_{ts}.png")
+    socio_apilado_path = os.path.join(export_dir, f"{prefix}socio_apilado_{ts}.png")
+    socio_area_path = os.path.join(export_dir, f"{prefix}socio_area_{ts}.png")
+    socio_heatmap_path = os.path.join(export_dir, f"{prefix}socio_heatmap_{ts}.png")
+    socio_heatmap_sexo_path = os.path.join(export_dir, f"{prefix}socio_heatmap_sexo_{ts}.png")
+
+    print(f"Guardando imágenes socioeconómicas en: {export_dir}")
+
+    try:
+        if series is not None:
+            socioeconomica_series_temporales(series, export_path=socio_series_path)
+            socioeconomica_apilado(series, export_path=socio_apilado_path)
+            print("[OK] Serie y apilado socioeconómicos guardados")
+    except Exception as e:
+        print("[ERROR] en series/apilado socioeconómico:", e)
+
+    if isinstance(segmentacion, dict) and segmentacion.get("area") is not None:
+        socioeconomica_barras_agrupadas_area(segmentacion["area"], export_path=socio_area_path)
+        print(f"[OK] Barras agrupadas guardadas: {socio_area_path}")
+    else:
+        print("⚠️ No se encontró data para área")
+
+
+    if isinstance(segmentacion, dict) and segmentacion.get("sexo") is not None:
+        socioeconomica_heatmap_sexo(segmentacion["sexo"], export_path=socio_heatmap_sexo_path)
+        print(f"[OK] Heatmap sexo guardado: {socio_heatmap_sexo_path}")
+    else:
+        print("⚠️ No se encontró data para sexo")
+
 
 
 if __name__ == '__main__':

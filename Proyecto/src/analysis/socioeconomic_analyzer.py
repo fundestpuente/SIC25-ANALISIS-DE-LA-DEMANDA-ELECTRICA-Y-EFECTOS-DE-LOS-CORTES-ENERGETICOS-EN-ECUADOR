@@ -67,7 +67,6 @@ class SocioeconomicAnalyzer:
         df = self._agrupar_indicadores(self.df)
         df = df[df["anio"].astype(str).isin(["2024","2025"])]
 
-        # Normalizar trimestre
         df["trimestre"] = df["trimestre"].astype(str).str.replace("–", "-").str.replace(" ", "")
         df["trimestre_num"] = (
             df["trimestre"]
@@ -77,34 +76,31 @@ class SocioeconomicAnalyzer:
         )
         df["periodo"] = df["anio"].astype(str) + "-Q" + df["trimestre_num"].astype(int).astype(str)
 
-        # Lista fija de periodos hasta 2025-Q2
-        periodos_interes = ["2024-Q1","2024-Q2","2024-Q3","2024-Q4","2025-Q1","2025-Q2"]
+        resultados = {}
 
         def segmentar_por(dimensiones, nombre):
             cat = [c for c in df["categoria"].unique() if any(x in str(c).lower() for x in dimensiones)]
             if not cat:
                 print(f"⚠️ No se detectaron columnas para {nombre}.")
                 return None
-
             temp = (
                 df[df["categoria"].isin(cat)]
                 .groupby(["indicador_simplificado","periodo","categoria"])["valor"]
                 .mean()
                 .reset_index()
                 .pivot(index=["indicador_simplificado","periodo"], columns="categoria", values="valor")
+                .round(2)
+                .reset_index()
             )
-
-            # Reindexar para que aparezcan TODOS los periodos
-            temp = temp.reset_index()
-            temp["periodo"] = pd.Categorical(temp["periodo"], categories=periodos_interes, ordered=True)
-            temp = temp.sort_values(["indicador_simplificado","periodo"])
-
             print(f"\n📈 SEGMENTACIÓN POR {nombre.upper()} (Empleo / Desempleo):")
-            print(temp)
+            print(temp.head(10))
             return temp
 
-        segmentar_por(["urbano","rural"], "área")
-        segmentar_por(["hombre","mujer"], "sexo")
+        resultados["area"] = segmentar_por(["urbano","rural"], "área")
+        resultados["sexo"] = segmentar_por(["hombre","mujer"], "sexo")
+
+        return resultados
+
 
     # =====================================================
     # 3️⃣ COMPARACIÓN CRISIS VS RECUPERACIÓN
