@@ -4,7 +4,7 @@
       "periodo": "antes_cortes",
       "fecha_inicio": "2023-09-01",
       "fecha_fin": "2024-08-31",
-      "timestamp": "2025-10-09T14:30:46.168623",
+      "timestamp": "2025-10-09T15:37:36.679090",
       "total_registros_antes_cortes": 247738,
       "consumo_total_mwh_antes_cortes": 62816.68000000001,
       "facturacion_total_usd_antes_cortes": 51023.92,
@@ -18,7 +18,7 @@
       "periodo": "durante_cortes",
       "fecha_inicio": "2024-09-01",
       "fecha_fin": "2024-12-31",
-      "timestamp": "2025-10-09T14:30:46.489298",
+      "timestamp": "2025-10-09T15:37:36.946760",
       "cortes_stats": {
         "total_cortes": 597,
         "duracion_total_horas": 2820.0,
@@ -36,14 +36,14 @@
       "periodo": "despues_cortes",
       "fecha_inicio": "2025-01-01",
       "fecha_fin": "2025-12-31",
-      "timestamp": "2025-10-09T14:30:46.533474",
+      "timestamp": "2025-10-09T15:37:37.009698",
       "total_registros_despues_cortes": 1264,
       "consumo_total_mwh_despues_cortes": 3185238.7397600003,
       "facturacion_total_usd_despues_cortes": 537277279.950006,
       "total_clientes_despues_cortes": 19074900
     },
     "impacto_regional": {
-      "timestamp": "2025-10-09T14:30:46.571153",
+      "timestamp": "2025-10-09T15:37:37.052220",
       "regiones": {
         "BOLIVAR": {
           "total_cortes": 144,
@@ -125,7 +125,7 @@
       }
     },
     "horarios_criticos": {
-      "timestamp": "2025-10-09T14:30:46.583964",
+      "timestamp": "2025-10-09T15:37:37.074904",
       "horarios_criticos": {
         "00:00": 112,
         "08:00": 57,
@@ -147,7 +147,7 @@
   },
   "analisis_expandido": {
     "balance_energetico": {
-      "timestamp": "2025-10-09T14:30:46.586801",
+      "timestamp": "2025-10-09T15:37:37.079009",
       "total_registros": 21,
       "periodos_analizados": {
         "unknown": {
@@ -175,9 +175,9 @@
             "unknown",
             "unknown"
           ],
-          "generacion_total": 214664.2057684158,
-          "demanda_total": 201174.70054101065,
-          "balance_promedio": -660.5366607765445
+          "generacion_total": 208727.7597368523,
+          "demanda_total": 203050.24987354566,
+          "balance_promedio": 2519.0318178303496
         }
       },
       "capacidad_instalada": {},
@@ -194,7 +194,7 @@
       }
     },
     "facturacion_detallada": {
-      "timestamp": "2025-10-09T14:30:46.589478",
+      "timestamp": "2025-10-09T15:37:37.082131",
       "total_registros": 249474,
       "analisis_por_region": {
         "BOL": {
@@ -345,7 +345,7 @@
           "participacion_clientes": 0.03721465579139214,
           "participacion_consumo": 18.7107658498634
         },
-        "nan": {
+        "Desconocido": {
           "total_clientes": 5501107.0,
           "total_mwh": 13942.0,
           "total_facturacion_usd": 2543657.0,
@@ -379,7 +379,7 @@
       }
     },
     "correlaciones": {
-      "timestamp": "2025-10-09T14:30:47.526992",
+      "timestamp": "2025-10-09T15:37:37.811341",
       "correlacion_cortes_facturacion": {
         "BOLIVAR": {
           "total_cortes": 144,
@@ -559,7 +559,7 @@
       }
     },
     "resumen_estadistico": {
-      "timestamp": "2025-10-09T14:30:47.753694",
+      "timestamp": "2025-10-09T15:37:37.941681",
       "base": "facturacion_data",
       "tiene_etapas": false,
       "columnas_analizadas": [

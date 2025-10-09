@@ -319,6 +319,11 @@ class DataLoader:
         for col in columnas_texto:
             if col in df_clean.columns:
                 df_clean[col] = df_clean[col].astype(str).str.strip()
+
+        # Reemplazar nulos/vacíos en Voltaje por 'Desconocido'
+        if 'Voltaje' in df_clean.columns:
+            df_clean['Voltaje'] = df_clean['Voltaje'].replace(['', 'nan', 'None', None, np.nan], 'Desconocido')
+            df_clean['Voltaje'] = df_clean['Voltaje'].fillna('Desconocido')
         
         return df_clean
     
