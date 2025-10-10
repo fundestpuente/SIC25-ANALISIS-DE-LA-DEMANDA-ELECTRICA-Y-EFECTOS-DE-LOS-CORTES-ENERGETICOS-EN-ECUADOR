@@ -482,7 +482,7 @@ class DataLoader:
         except:
             return np.nan
     
-    def load_socioeconomico_data(self) -> pd.DataFrame:
+    #def load_socioeconomico_data(self) -> pd.DataFrame:
         """
         Carga y limpia del archivo de datos socioeconómicos
 
@@ -499,6 +499,7 @@ class DataLoader:
             if not os.path.exists(socioeconomico_file):
                 print(f"[ERROR] Archivo no encontrado: {socioeconomico_file}")
                 return None
+            
 
             # Intentar diferentes codificaciones
             encodings = ["utf-8", "latin-1", "iso-8859-1", "cp1252"]
@@ -528,77 +529,218 @@ class DataLoader:
             print(f"[ERROR] Error cargando datos socioeconómicos: {str(e)}")
             return None
 
-    
-    def _clean_socioeconomico_data(self,df: pd.DataFrame) -> pd.DataFrame:
+    #def _clean_socioeconomico_data(self, df: pd.DataFrame) -> pd.DataFrame:
         """
-        Limpieza general y procesamiento del archivo socioeconómico
+        Limpieza para archivo en formato ANCHO (como el tuyo).
+        Convierte a formato largo manteniendo Trimestre, Indicador, y desgloses.
         """
-        df_clean = df.copy()
-
-        # Normalizar nombres de columnas
-
-        df_clean.columns = (
-            df_clean.columns.astype(str)
-            .str.strip()
-            .str.lower()
-            .str.encode('ascii', 'ignore')
-            .str.decode('ascii')
-            .str.replace(r'[^0-9a-zA-Z]+', '_', regex=True)
-            .str.strip('_')
+        # Asegurar que las columnas tengan nombres limpios
+        df.columns = [str(c).strip() for c in df.columns]
+        
+        # Identificar columnas fijas
+        fixed_cols = ["Trimestre", "Indicadores"]
+        
+        # Las demás son categorías: Nacional, Urbano, Rural, Hombre, Mujer, etc.
+        value_cols = [col for col in df.columns if col not in fixed_cols]
+        
+        # Derretir (pivot longer)
+        df_long = df.melt(
+            id_vars=fixed_cols,
+            value_vars=value_cols,
+            var_name="categoria",
+            value_name="valor"
         )
 
-        # Verificar columnas clave
-        col_trim = next((c for c in df_clean.columns if 'trimestre' in c), None)
-        col_ind  = next((c for c in df_clean.columns if 'indicador'  in c), None)
-
-        if col_trim is None or col_ind is None:
-            raise ValueError(f"No se encontraron columnas ID. Columnas: {df_clean.columns.tolist()}")
-
-        # Extraer año (últimos 4 caracteres)
-        df_clean[col_trim] = df_clean[col_trim].astype(str)
-        df_clean['anio'] = df_clean[col_trim].str.extract(r'(\d{4})', expand=False)
-        df_clean['periodo'] = df_clean[col_trim]  # dejamos el texto original (IV–2024, etc.)
-
-        # Limpia numéricos en todas las columnas de texto
-        for c in df_clean.columns:
-            if df_clean[c].dtype == object:
-                df_clean[c] = df_clean[c].astype(str).str.replace(',', '').str.strip()
-
-        # Pasa a formato largo: todo lo que no sea ID es valor
-        id_vars = [col_trim, col_ind, 'anio', 'periodo']
-        value_vars = [c for c in df_clean.columns if c not in id_vars]
-
-        df_long = df_clean.melt(
-            id_vars=id_vars,
-            value_vars=value_vars,
-            var_name='categoria',
-            value_name='valor'
+          
+        
+        # Limpiar valores
+        df_long["valor"] = (    
+            df_long["valor"]
+            .astype(str)
+            .str.replace(r"[^\d\.\-]", "", regex=True)  # Solo números, punto y signo
+            .replace("", np.nan)
         )
-
-        # Convierte valor a numérico
-        df_long['valor'] = pd.to_numeric(df_long['valor'], errors='coerce')
-
-        # Genera dimension y subvariable a partir del nombre de columna original
-        dims = ['nacional', 'area', 'dominios', 'sexo', 'edad', 'etnia']
-        df_long['dimension'] = df_long['categoria'].str.extract(r'^(' + '|'.join(dims) + r')', expand=False)
-        df_long['dimension'] = df_long['dimension'].fillna('otros')
-        df_long['subvariable'] = df_long['categoria'].str.replace(r'^(?:' + '|'.join(dims) + r')_','', regex=True)
-
-        # Filtra filas con valor válido
-        df_long = df_long[df_long['valor'].notna()]
-
-        # Renombra IDs a nombres claros
+        df_long["valor"] = pd.to_numeric(df_long["valor"], errors="coerce")
+        df_long = df_long.dropna(subset=["valor"])
+        
+        # Extraer año y trimestre
+        df_long["trimestre"] = df_long["Trimestre"].astype(str)
+        df_long["anio"] = df_long["trimestre"].str.extract(r"(\d{4})", expand=False)
+        
+        # Renombrar
         df_long = df_long.rename(columns={
-            col_trim: 'trimestre',
-            col_ind: 'indicadores'
+            "Indicadores": "indicadores"
+        })
+        
+        # Limpiar categoría
+        df_long["categoria"] = df_long["categoria"].str.lower().str.strip()
+        
+        print("✅ Limpieza completada.")
+        print("🧩 Categorías detectadas:", df_long["categoria"].unique()[:10])
+        
+        return df_long[["trimestre", "anio", "indicadores", "categoria", "valor"]]
+
+    #def load_socioeconomico_data(self) -> pd.DataFrame:
+        if self._socioeconomico_cache is not None:
+            return self._socioeconomico_cache
+
+        socioeconomico_file = os.path.join(
+            self.socioeconomico_path, "1. Poblaciones - EMPLEO, DESEMPLEO Y SUBEMPLEO.csv"
+        )
+
+        if not os.path.exists(socioeconomico_file):
+            print(f"[ERROR] Archivo no encontrado: {socioeconomico_file}")
+            return None
+
+        try:
+            # Leer el CSV con un solo encabezado
+            df = pd.read_csv(socioeconomico_file, encoding="utf-8")
+        except UnicodeDecodeError:
+            try:
+                df = pd.read_csv(socioeconomico_file, encoding="latin-1")
+            except Exception as e:
+                print(f"[ERROR] No se pudo leer el archivo: {e}")
+                return None
+
+        # Limpiar nombres de columnas
+        cols = []
+        for col in df.columns:
+            col = str(col).strip()
+            if "Unnamed" in col or col == "":
+                cols.append("")
+            else:
+                cols.append(col)
+        df.columns = cols
+
+        # Rellenar los nombres de columnas vacías usando el grupo superior
+        current_group = ""
+        new_columns = []
+        for col in df.columns:
+            if col == "":
+                new_columns.append(current_group)
+            else:
+                current_group = col
+                new_columns.append(col)
+
+        # Combinar con la fila de subencabezados (fila 0)
+        subheaders = df.iloc[0].fillna("")
+        final_columns = []
+        for group, sub in zip(new_columns, subheaders):
+            if group == sub or sub == "":
+                final_columns.append(group)
+            else:
+                final_columns.append(f"{group}_{sub}".strip())
+
+        df.columns = final_columns
+        df = df.drop(0).reset_index(drop=True)  # Eliminar la fila de subencabezados
+
+        # Limpiar nombres de columnas
+        df.columns = (
+            df.columns
+            .str.lower()
+            .str.replace(r"[^a-z0-9_]+", "_", regex=True)
+            .str.strip("_")
+        )
+
+        # Convertir valores a numéricos
+        for col in df.columns:
+            if col not in ["trimestre", "indicadores"]:
+                df[col] = (
+                    df[col]
+                    .astype(str)
+                    .str.replace(r"[^\d\.\-]", "", regex=True)
+                    .replace("", np.nan)
+                )
+                df[col] = pd.to_numeric(df[col], errors="coerce")
+
+        # Filtrar solo empleo y desempleo
+        df = df[df["indicadores"].str.contains("Empleo|Desempleo", case=False, na=False)]
+
+        self._socioeconomico_cache = df
+        print(f"[OK] Datos cargados: {len(df)} filas.")
+        print("📌 Columnas clave:", [c for c in df.columns if "urbano" in c or "rural" in c or "hombre" in c or "mujer" in c])
+
+        return df
+    
+
+    def load_socioeconomico_data(self) -> pd.DataFrame:
+        """
+        Carga y limpia del archivo de datos socioeconómicos.
+        Usa TUS nombres originales: self.socioeconomico_path y self._socioeconomico_cache
+        """
+        if self._socioeconomico_cache is not None:
+            return self._socioeconomico_cache
+
+        socioeconomico_file = os.path.join(
+            self.socioeconomico_path, "1. Poblaciones - EMPLEO, DESEMPLEO Y SUBEMPLEO.csv"
+        )
+
+        if not os.path.exists(socioeconomico_file):
+            print(f"[ERROR] Archivo no encontrado: {socioeconomico_file}")
+            return None
+
+        # Leer el CSV con header=0 (primera fila es encabezado)
+        try:
+            df = pd.read_csv(socioeconomico_file, encoding="utf-8")
+        except UnicodeDecodeError:
+            try:
+                df = pd.read_csv(socioeconomico_file, encoding="latin-1")
+            except Exception:
+                print("[ERROR] No se pudo leer el archivo con ninguna codificación.")
+                return None
+
+        # Limpiar nombres de columnas
+        df.columns = [
+            str(c).strip().replace(" ", "_").replace("__", "_").lower()
+            for c in df.columns
+        ]
+
+        # Renombrar columnas clave
+        df = df.rename(columns={
+            "trimestre": "trimestre",
+            "indicadores": "indicadores"
         })
 
+        # Extraer año y trimestre_num
+        df["anio"] = df["trimestre"].str.extract(r"(\d{4})", expand=False)
+        df["trimestre_num"] = (
+            df["trimestre"]
+            .str.extract(r"([IVX]+)", expand=False)
+            .replace({"I": 1, "II": 2, "III": 3, "IV": 4})
+            .astype(float)
+        )
+        df["periodo"] = df["anio"].astype(str) + "-Q" + df["trimestre_num"].astype(int).astype(str)
+
+        # Derretir a formato largo
+        id_vars = ["trimestre", "indicadores", "anio", "trimestre_num", "periodo"]
+        value_vars = [c for c in df.columns if c not in id_vars]
+
+        df_long = df.melt(
+            id_vars=id_vars,
+            value_vars=value_vars,
+            var_name="categoria",
+            value_name="valor"
+        )
+
+        # Limpiar valores numéricos
+        df_long["valor"] = (
+            df_long["valor"]
+            .astype(str)
+            .str.replace(r"[^0-9,.\-]", "", regex=True)
+            .str.replace(",", ".")
+        )
+        df_long["valor"] = pd.to_numeric(df_long["valor"], errors="coerce")
+        df_long = df_long[df_long["valor"].notna()]
+
+        # Limpiar la columna 'categoria'
+        df_long["categoria"] = df_long["categoria"].str.lower().str.strip()
+
         print("✅ Limpieza socioeconómica completada.")
-        print("📑 Columnas tras limpieza:", df.columns.tolist()[:12], "...")
+        print("📑 Ejemplo de categorías:", df_long["categoria"].unique()[:10])
 
+        self._socioeconomico_cache = df_long
         return df_long
-
-
+    
     def get_data_summary(self) -> Dict:
         """
         Obtiene un resumen de todos los datos cargados
